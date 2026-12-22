@@ -1,3 +1,4 @@
+import { UI_HTML } from "./ui.js";
 const UA = "Mozilla/5.0 (compatible; CF-Orderbook-Heatmap/1.0)";
 const DEFAULT_WATCHLIST = ["BTC", "ETH", "SOL", "HYPE"];
 const KV_KEY = "wall_history_v1";
