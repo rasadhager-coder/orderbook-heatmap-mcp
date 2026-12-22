@@ -737,5 +737,7 @@ const fmtUsd = (n) => {
   return `${sign}$${abs.toFixed(0)}`;
 };
 
-const fmtSigned = (n, d = 2) =>
-  Number.isFinite(n) ? `${n >= 0 ? "+" : ""}${n.toFixed(d)}` : "n/a
+const fmtSigned = (n, d = 2) => {
+  if (!Number.isFinite(n)) return 'n/a';
+  return (n >= 0 ? '+' : '') + n.toFixed(d);
+};
