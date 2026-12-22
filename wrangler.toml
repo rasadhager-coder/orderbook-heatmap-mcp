@@ -8,8 +8,8 @@ compatibility_date = "2025-01-01"
  binding = "HEATMAP_KV"
  id = "fb6633ff8f8342cd9e835747f95d8803"
 
-# [triggers]
-# crons = ["*/15 * * * *"]
+[triggers]
+crons = ["*/15 * * * *"]
 
 [observability.logs]
 enabled = true
