@@ -53,7 +53,7 @@ input{flex:1;min-width:90px;text-transform:uppercase}
 <div class="wrap" id="out"><div class="mut">Memuat...</div></div>
 <script>
 var WATCH = ['ALL', 'BTC', 'ETH', 'SOL', 'HYPE'];
-var EX = { hyperliquid: 'hl', okx: 'okx', bybit: 'byb' };
+var EX = { hyperliquid: 'hl', okx: 'okx', bybit: 'byb', hl4: 'hl4', hl3: 'hl3' };
 var mode = 'BTC';
 var loading = false;
 
@@ -102,6 +102,30 @@ function barHtml(px, dist, usd, maxUsd, side, extra) {
     + '<span><b>' + esc(px) + '</b> <span class="mut">' + fmtS(dist) + '%' + (extra ? ' ' + esc(extra) : '') + '</span></span>'
     + '<span><b>' + fmtUsd(usd) + '</b></span></div>';
 }
+function renderImbPills(title, list) {
+  if (!list || !list.length) return '';
+  var ip = [];
+  for (var i = 0; i < list.length; i++) {
+    var b = list[i];
+    var cls = b.imbalance_pct > 5 ? 'ok' : (b.imbalance_pct < -5 ? 'bad' : '');
+    ip.push('<span class="pill ' + cls + '">' + esc(b.range_pct) + ': ' + b.ratio_bid_ask + ' (' + fmtS(b.imbalance_pct, 1) + '%)</span>');
+  }
+  return '<div class="lbl">' + esc(title) + '</div><div>' + ip.join('') + '</div>';
+}
+function renderHlPair(labelB, labelA, hw) {
+  var wb = hw && hw.bids ? hw.bids : [];
+  var wa = hw && hw.asks ? hw.asks : [];
+  if (!wb.length && !wa.length) return '';
+  var maxHl = 0;
+  for (var m = 0; m < wb.length; m++) if (wb[m].usd > maxHl) maxHl = wb[m].usd;
+  for (var n = 0; n < wa.length; n++) if (wa[n].usd > maxHl) maxHl = wa[n].usd;
+  var h = '<div class="grid2"><div><div class="lbl">' + esc(labelB) + '</div>';
+  for (var m2 = 0; m2 < wb.length; m2++) h += barHtml(wb[m2].px, wb[m2].dist_pct, wb[m2].usd, maxHl, 'bid', '');
+  h += '</div><div><div class="lbl">' + esc(labelA) + '</div>';
+  for (var n2 = 0; n2 < wa.length; n2++) h += barHtml(wa[n2].px, wa[n2].dist_pct, wa[n2].usd, maxHl, 'ask', '');
+  h += '</div></div>';
+  return h;
+}
 function renderCard(d) {
   var st = d.sources_status || {};
   var srcParts = [];
@@ -116,69 +140,62 @@ function renderCard(d) {
   var ts = String(d.timestamp || '').slice(11, 19) + 'Z';
   var h = '<div class="card">';
   h += '<div class="hd"><span class="sym">' + esc(d.symbol) + '</span><span class="px">' + esc(d.ref_price) + '</span></div>';
-  h += '<div class="mut">' + ts + ' &middot; bkt ' + esc(d.bucket_bps) + 'bps &middot; ' + srcParts.join(' ') + (d.cached ? ' &middot; cached' : '') + '</div>';
+  h += '<div class="mut">' + ts + ' &middot; bkt ' + esc(d.bucket_bps) + 'bps (step ' + esc(d.bucket_step) + ') &middot; ' + srcParts.join(' ') + (d.cached ? ' &middot; cached' : '') + '</div>';
 
   var cov = d.depth_coverage || {};
   var cp = [];
   for (var ex in cov) {
     var c = cov[ex];
-    cp.push('<span class="pill">' + (EX[ex] || esc(ex)) + ' ' + c.bid_range_pct + '/' + fmtS(c.ask_range_pct, 2) + '% s' + c.spread_bps + '</span>');
+    var sp = c.spread_bps != null ? ' s' + c.spread_bps : '';
+    var ct = c.ct_val != null ? ' ct:' + c.ct_val : '';
+    cp.push('<span class="pill">' + (EX[ex] || esc(ex)) + ' ' + c.bid_range_pct + '/' + fmtS(c.ask_range_pct, 2) + '%' + sp + ct + '</span>');
   }
   if (cp.length) h += '<div style="margin-top:4px">' + cp.join('') + '</div>';
 
-  var imb = d.imbalance || [];
-  if (imb.length) {
-    var ip = [];
-    for (var ii = 0; ii < imb.length; ii++) {
-      var b = imb[ii];
-      var cls = b.imbalance_pct > 5 ? 'ok' : (b.imbalance_pct < -5 ? 'bad' : '');
-      ip.push('<span class="pill ' + cls + '">' + esc(b.range_pct) + ': ' + b.ratio_bid_ask + ' (' + fmtS(b.imbalance_pct, 1) + '%)</span>');
-    }
-    h += '<div class="lbl">Imbalance</div><div>' + ip.join('') + '</div>';
-  }
+  h += renderImbPills('Imbalance (Raw 3-Ex)', d.imbalance);
+  h += renderImbPills('Imbalance Macro (HL3)', d.macro_imbalance);
 
   var bw = d.top_bid_walls || [];
   var aw = d.top_ask_walls || [];
   var maxW = 0;
   for (var x = 0; x < bw.length; x++) if (bw[x].total_usd > maxW) maxW = bw[x].total_usd;
   for (var y = 0; y < aw.length; y++) if (aw[y].total_usd > maxW) maxW = aw[y].total_usd;
-  h += '<div class="grid2"><div><div class="lbl">Bid Walls</div>';
+  h += '<div class="grid2"><div><div class="lbl">Bid Walls (Raw)</div>';
   for (var bi = 0; bi < bw.length; bi++) {
     var pt = bw[bi].wall_type ? bw[bi].wall_type.charAt(0) : '';
     h += barHtml(bw[bi].price_bucket, bw[bi].dist_pct, bw[bi].total_usd, maxW, 'bid', bw[bi].exchanges + 'ex' + (pt ? '|' + pt : ''));
   }
-  h += '</div><div><div class="lbl">Ask Walls</div>';
+  h += '</div><div><div class="lbl">Ask Walls (Raw)</div>';
   for (var ai = 0; ai < aw.length; ai++) {
     var pt2 = aw[ai].wall_type ? aw[ai].wall_type.charAt(0) : '';
     h += barHtml(aw[ai].price_bucket, aw[ai].dist_pct, aw[ai].total_usd, maxW, 'ask', aw[ai].exchanges + 'ex' + (pt2 ? '|' + pt2 : ''));
   }
   h += '</div></div>';
 
-  var hw = d.hl_wide_walls;
-  var wb = hw && hw.bids ? hw.bids : [];
-  var wa = hw && hw.asks ? hw.asks : [];
-  if (wb.length || wa.length) {
-    var maxHl = 0;
-    for (var m = 0; m < wb.length; m++) if (wb[m].usd > maxHl) maxHl = wb[m].usd;
-    for (var n = 0; n < wa.length; n++) if (wa[n].usd > maxHl) maxHl = wa[n].usd;
-    h += '<div class="grid2"><div><div class="lbl">HL Wide Bid</div>';
-    for (var m2 = 0; m2 < wb.length; m2++) h += barHtml(wb[m2].px, wb[m2].dist_pct, wb[m2].usd, maxHl, 'bid', '');
-    h += '</div><div><div class="lbl">HL Wide Ask</div>';
-    for (var n2 = 0; n2 < wa.length; n2++) h += barHtml(wa[n2].px, wa[n2].dist_pct, wa[n2].usd, maxHl, 'ask', '');
-    h += '</div></div>';
-  }
+  h += renderHlPair('HL Macro Bid (n3)', 'HL Macro Ask (n3)', d.hl_macro_walls);
+  h += renderHlPair('HL Tactical Bid (n4)', 'HL Tactical Ask (n4)', d.hl_wide_walls);
 
-  var f = d.hl_recent_taker_flow;
-  if (f) {
-    var fc = f.net_delta_usd >= 0 ? 'ok' : 'bad';
-    h += '<div class="lbl">HL Taker Flow</div><div class="liq"><span class="' + fc + '"><b>' + (f.net_delta_usd >= 0 ? '+' : '') + fmtUsd(f.net_delta_usd) + '</b></span> &middot; B/S ' + esc(f.buy_sell_ratio) + ' &middot; ' + esc(f.window_sec) + 's/' + esc(f.trades_count) + 'tr</div>';
+  var tf = d.taker_flow;
+  if (tf) {
+    var fLines = [];
+    for (var fex in tf) {
+      var f = tf[fex];
+      if (!f) continue;
+      var fc = f.net_delta_usd >= 0 ? 'ok' : 'bad';
+      var warn = f.low_sample ? ' <span class="warn">[sampel singkat]</span>' : '';
+      fLines.push((EX[fex] || esc(fex)) + ': <span class="' + fc + '"><b>' + (f.net_delta_usd >= 0 ? '+' : '') + fmtUsd(f.net_delta_usd) + '</b></span> &middot; B/S ' + esc(f.buy_sell_ratio) + ' &middot; ' + esc(f.window_sec) + 's/' + esc(f.trades_count) + 'tr' + warn);
+    }
+    if (fLines.length) h += '<div class="lbl">Taker Flow</div><div class="liq">' + fLines.join('<br>') + '</div>';
   }
 
   var drv = d.derivatives;
   if (drv) {
     var exOi = [];
     var be = drv.by_exchange || {};
-    for (var e in be) exOi.push((EX[e] || esc(e)) + ':' + fmtUsd(be[e].oi_usd));
+    for (var e in be) {
+      var iv = be[e].funding_interval_h && be[e].funding_interval_h !== 8 && e !== 'hyperliquid' ? '[' + be[e].funding_interval_h + 'h]' : '';
+      exOi.push((EX[e] || esc(e)) + ':' + fmtUsd(be[e].oi_usd) + iv);
+    }
     h += '<div class="lbl">Derivatives</div><div class="liq">OI <b>' + fmtUsd(drv.total_oi_usd) + '</b> &middot; F8h <b>' + fmtS(drv.oi_weighted_funding_8h_pct, 4) + '%</b> (' + fmtS(drv.oi_weighted_funding_apr_pct, 1) + '% apr)<br><span class="mut">' + exOi.join(' &middot; ') + '</span></div>';
   }
 
@@ -198,6 +215,7 @@ function renderCard(d) {
     h += '<div class="lbl">Liq Proxy* <span class="' + bc + '">' + esc(lp.bias) + ' L' + lp.long_share_est_pct + '%/S' + lp.short_share_est_pct + '%</span></div>';
     h += '<div class="liq"><b class="ok">L:</b> ' + esc(lz.join(' ')) + '</div>';
     h += '<div class="liq"><b class="bad">S:</b> ' + esc(sz.join(' ')) + '</div>';
+    h += '<div class="mut" style="margin-top:3px">*Estimasi model dari OI + funding 8h (MMR 0.5%), bukan feed likuidasi resmi.</div>';
   }
 
   h += '</div>';
