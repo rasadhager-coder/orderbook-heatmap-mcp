@@ -799,7 +799,12 @@ export default {
       if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
       const url = new URL(request.url);
       const path = url.pathname;
-      if (path === "/favicon.ico") return new Response(null, { status: 204 });
+      if (path === "/favicon.ico") return new Response(null, { status: 204 }); // <-- cari baris ini
+      if (path === "/ui") {                                                    // <-- tempel mulai sini
+        return new Response(UI_HTML, {
+          headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+        });
+      }                                                                        // <-- sampai sini
 
       const compactFlag = ["1", "true", "text"].includes((url.searchParams.get("compact") || "").toLowerCase());
       if (path === "/mcp" && request.method === "POST") return await handleMcp(request, env);
