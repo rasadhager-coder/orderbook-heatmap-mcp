@@ -1,0 +1,12 @@
+name = "orderbook-heatmap-mcp"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Opsional: aktifkan kalau mau deteksi wall persistence (anti-spoofing)
+# Jalankan dulu: npx wrangler kv namespace create HEATMAP_KV
+# [[kv_namespaces]]
+# binding = "HEATMAP_KV"
+# id = "GANTI_DENGAN_ID_KV_KAMU"
+
+# [triggers]
+# crons = ["*/15 * * * *"]
